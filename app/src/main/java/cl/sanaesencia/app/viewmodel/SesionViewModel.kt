@@ -36,7 +36,15 @@ class SesionViewModel(application: Application) : AndroidViewModel(application) 
 
     // Lo que se escribe en el login
     private val _estado = MutableStateFlow(LoginUiState())
+
     val estado: StateFlow<LoginUiState> = _estado
+    // Mensajes al editar el perfil (null = no se muestra nada)
+    private val _mensajePerfil = MutableStateFlow<String?>(null)
+    val mensajePerfil: StateFlow<String?> = _mensajePerfil
+
+    private val _errorPerfil = MutableStateFlow<String?>(null)
+    val errorPerfil: StateFlow<String?> = _errorPerfil
+
 
     // Al crearse revisa si alguien quedó conectado la última vez
     init {
@@ -97,9 +105,36 @@ class SesionViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // Borra la sesión guardada y vuelve a dejar sin usuario
+    // Cambia nombre y teléfono en el servidor (PUT) y actualiza el usuario conectado.
+    // Cada tipo de error se captura por separado para mostrar un mensaje claro
+    fun actualizarPerfil(nombre: String, telefono: String) {
+        _mensajePerfil.value = null
+        // Primero se revisan los campos con las mismas reglas del registro
+        val error = Validaciones.nombre(nombre) ?: Validaciones.telefono(telefono)
+        if (error != null) {
+            _errorPerfil.value = error
+            return
+        }
+        val actual = _usuario.value ?: return
+        viewModelScope.launch {
+            try {
+                _usuario.value = repositorio.actualizarPerfil(actual.id, nombre, telefono)
+                _errorPerfil.value = null
+                _mensajePerfil.value = "Perfil actualizado"
+            } catch (e: HttpException) {
+                // El servidor respondió con error (404 = el usuario ya no existe, 400 = datos inválidos)
+                _errorPerfil.value = repositorio.mensajeDeError(e) ?: "Error del servidor (${e.code()})"
+            } catch (e: IOException) {
+                // Sin internet o microservicio apagado
+                _errorPerfil.value = "No se pudo conectar con el servidor. Revisa tu conexión"
+            }
+        }
+    }
     fun cerrarSesion() {
         // Primero se desconecta en la app (así el login ya no lo ve conectado)
         _usuario.value = null
+        _mensajePerfil.value = null
+        _errorPerfil.value = null
         viewModelScope.launch {
             repositorio.cerrarSesion()
         }

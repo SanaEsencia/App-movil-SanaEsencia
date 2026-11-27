@@ -182,7 +182,7 @@ fun AppNavigation(anchoPantalla: WindowWidthSizeClass) {
             // Todos los perfiles
             composable(Screen.Perfil.route) {
                 PantallaInterna("Mi perfil", Screen.Perfil, usuario, mainViewModel, cerrarSesion) { actual, modifier ->
-                    PerfilScreen(perfilViewModel, actual, modifier)
+                    PerfilScreen(perfilViewModel, sesionViewModel, actual, modifier)
                 }
             }
         }
