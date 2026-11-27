@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
 
 // ViewModel del registro en 2 pasos:
 // paso 1 = nombre, correo y teléfono; paso 2 = contraseña y términos
@@ -32,7 +34,13 @@ class RegistroViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onCorreoChange(valor: String) {
-        _estado.update { it.copy(correo = valor, errorGeneral = null, errores = it.errores.copy(correo = null)) }
+        _estado.update {
+            it.copy(
+                correo = valor,
+                errorGeneral = null,
+                errores = it.errores.copy(correo = null)
+            )
+        }
     }
 
     fun onTelefonoChange(valor: String) {
@@ -44,12 +52,22 @@ class RegistroViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onConfirmarClaveChange(valor: String) {
-        _estado.update { it.copy(confirmarClave = valor, errores = it.errores.copy(confirmarClave = null)) }
+        _estado.update {
+            it.copy(
+                confirmarClave = valor,
+                errores = it.errores.copy(confirmarClave = null)
+            )
+        }
     }
 
     // El botón de términos se marca y desmarca con cada toque
     fun onTerminosChange() {
-        _estado.update { it.copy(aceptaTerminos = !it.aceptaTerminos, errores = it.errores.copy(terminos = null)) }
+        _estado.update {
+            it.copy(
+                aceptaTerminos = !it.aceptaTerminos,
+                errores = it.errores.copy(terminos = null)
+            )
+        }
     }
 
     // Revisa solo los campos del paso 1
@@ -88,25 +106,36 @@ class RegistroViewModel(application: Application) : AndroidViewModel(application
         _estado.update { it.copy(paso = 1, errorGeneral = null) }
     }
 
-    // Si el paso 2 está bien, guarda el paciente en Room
+    // Si el paso 2 está bien, crea la cuenta en el servidor (ms-usuarios).
+    // Cada tipo de error se captura por separado para mostrar un mensaje claro
     fun registrar() {
         if (!validarPaso2()) {
             return
         }
         viewModelScope.launch {
             val actual = _estado.value
-            val creado = repositorio.registrar(actual.nombre, actual.correo, actual.telefono, actual.clave)
-            if (creado) {
+            try {
+                repositorio.registrar(actual.nombre, actual.correo, actual.telefono, actual.clave)
                 _estado.update { it.copy(registroExitoso = true, errorGeneral = null) }
-            } else {
-                // El correo ya existe: vuelve al paso 1 y marca el campo correo
-                _estado.update {
-                    it.copy(
-                        paso = 1,
-                        errorGeneral = "Ya existe una cuenta con ese correo",
-                        errores = it.errores.copy(correo = "Usa otro correo")
-                    )
+            } catch (e: HttpException) {
+                if (e.code() == 409) {
+                    // El correo ya existe: vuelve al paso 1 y marca el campo correo
+                    _estado.update {
+                        it.copy(
+                            paso = 1,
+                            errorGeneral = "Ya existe una cuenta con ese correo",
+                            errores = it.errores.copy(correo = "Usa otro correo")
+                        )
+                    }
+                } else {
+                    // Otro error del servidor (por ejemplo 400 = datos inválidos): se muestra su mensaje
+                    val mensaje =
+                        repositorio.mensajeDeError(e) ?: "Error del servidor (${e.code()})"
+                    _estado.update { it.copy(errorGeneral = mensaje) }
                 }
+            } catch (e: IOException) {
+                // No hubo respuesta: sin internet o el microservicio está apagado
+                _estado.update { it.copy(errorGeneral = "No se pudo conectar con el servidor. Revisa tu conexión") }
             }
         }
     }

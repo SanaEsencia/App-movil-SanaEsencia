@@ -15,5 +15,7 @@ data class Usuario(
     val telefono: String,
     val rol: Rol,
     // Solo para terapeutas: el número del profesional que representa (0 si no es terapeuta)
-    val terapeutaId: Int = 0
+    val terapeutaId: Int = 0,
+    // id que le asignó el servidor (ms-usuarios). Se usa para editar el perfil
+    val id: Int = 0
 )

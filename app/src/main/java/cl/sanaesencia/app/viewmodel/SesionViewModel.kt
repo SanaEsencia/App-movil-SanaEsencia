@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
 
 // ViewModel de la sesión: formulario de login y usuario conectado.
 // Es AndroidViewModel porque necesita el Context para Room y DataStore.
@@ -64,21 +66,32 @@ class SesionViewModel(application: Application) : AndroidViewModel(application) 
         return listOfNotNull(errores.correo, errores.clave).isEmpty()
     }
 
-    // Si los campos están bien, busca el usuario y guarda la sesión
+    // Si los campos están bien, pide al servidor que valide el correo y la clave.
+    // Cada tipo de error se captura por separado para mostrar un mensaje claro
     fun iniciarSesion() {
         if (!validarFormulario()) {
             return
         }
         viewModelScope.launch {
-            _estado.update { it.copy(cargando = true) }
-            val encontrado = repositorio.validarCredenciales(_estado.value.correo, _estado.value.clave)
-            if (encontrado == null) {
-                _estado.update { it.copy(cargando = false, errorGeneral = "Correo o contraseña incorrectos") }
-            } else {
-                repositorio.guardarSesion(encontrado.correo)
-                _usuario.value = encontrado
+            _estado.update { it.copy(cargando = true, errorGeneral = null) }
+            try {
+                val usuario = repositorio.login(_estado.value.correo, _estado.value.clave)
+                _usuario.value = usuario
                 // Deja el formulario limpio para la próxima vez
                 _estado.value = LoginUiState()
+            } catch (e: HttpException) {
+                // El servidor respondió con un error (401 = correo o clave incorrectos)
+                val mensaje = if (e.code() == 401) {
+                    "Correo o contraseña incorrectos"
+                } else {
+                    repositorio.mensajeDeError(e) ?: "Error del servidor (${e.code()})"
+                }
+                _estado.update { it.copy(cargando = false, errorGeneral = mensaje) }
+            } catch (e: IOException) {
+                // No hubo respuesta: sin internet o el microservicio está apagado
+                _estado.update {
+                    it.copy(cargando = false, errorGeneral = "No se pudo conectar con el servidor. Revisa tu conexión")
+                }
             }
         }
     }

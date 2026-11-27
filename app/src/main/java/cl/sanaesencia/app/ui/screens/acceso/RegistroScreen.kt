@@ -175,6 +175,8 @@ fun CuerpoRegistro(
                 modifier = Modifier.fillMaxWidth()
             )
             MensajeAnimado(texto = estado.errores.terminos, esError = true)
+            // Errores del servidor o de conexión al crear la cuenta
+            MensajeAnimado(texto = estado.errorGeneral, esError = true)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
