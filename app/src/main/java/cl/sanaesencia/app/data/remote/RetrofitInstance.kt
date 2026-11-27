@@ -24,5 +24,8 @@ object RetrofitInstance {
     }
 
     // Cada integrante agrega aquí su servicio, por ejemplo:
+    val usuariosApi: UsuarioApiService by lazy {
+        crear(URL_USUARIOS).create(UsuarioApiService::class.java)
+    }
     // val usuariosApi: UsuarioApiService by lazy { crear(URL_USUARIOS).create(UsuarioApiService::class.java) }
 }
