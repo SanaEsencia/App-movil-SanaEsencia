@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
 
 // ViewModel del agendamiento: formulario de 4 pasos (guía 11) y lista de citas guardadas en Room (guía 12).
 // Es AndroidViewModel porque necesita el Context para abrir la base de datos.
@@ -43,6 +45,16 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             repositorio.obtenerCitas().collectLatest { lista ->
                 _citas.value = lista
+            }
+        }
+        // Trae las citas de ms-agenda a Room; si no hay conexión se ven las guardadas
+        viewModelScope.launch {
+            try {
+                repositorio.sincronizar()
+            } catch (error: IOException) {
+                // Sin conexión: se siguen mostrando las citas guardadas en Room
+            } catch (error: HttpException) {
+                // Error del servidor: se siguen mostrando las citas guardadas en Room
             }
         }
     }
@@ -217,8 +229,17 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
             estado = EstadoCita.AGENDADA
         )
         viewModelScope.launch {
-            repositorio.agregar(cita)
-            _estado.update { it.copy(citaConfirmada = cita, errorGeneral = null) }
+            try {
+                // El servidor asigna el box definitivo y devuelve la cita guardada
+                val guardada = repositorio.agregar(cita, e.motivo)
+                _estado.update { it.copy(citaConfirmada = guardada, errorGeneral = null) }
+            } catch (error: HttpException) {
+                // 400 (regla de horario) o 409 (profesional o boxes ocupados): mensaje del servidor
+                val mensaje = repositorio.mensajeDeError(error) ?: "Error del servidor (${error.code()})"
+                _estado.update { it.copy(errorGeneral = mensaje) }
+            } catch (error: IOException) {
+                _estado.update { it.copy(errorGeneral = "No se pudo conectar con el servidor. Revisa tu conexión") }
+            }
         }
     }
 
@@ -246,7 +267,13 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
 
     fun cancelarCita(id: Int) {
         viewModelScope.launch {
-            repositorio.actualizarEstado(id, EstadoCita.CANCELADA)
+            try {
+                repositorio.actualizarEstado(id, EstadoCita.CANCELADA)
+            } catch (error: HttpException) {
+                // Si el servidor rechaza el cambio, la cita queda como estaba
+            } catch (error: IOException) {
+                // Sin conexión no se cancela: la cita queda como estaba
+            }
         }
     }
 }
