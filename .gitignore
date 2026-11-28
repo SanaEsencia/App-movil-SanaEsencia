@@ -10,3 +10,5 @@ target/
 /captures
 .externalNativeBuild
 .cxx
+app/release/
+.kotlin/

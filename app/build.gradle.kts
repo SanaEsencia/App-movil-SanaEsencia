@@ -22,9 +22,9 @@ android {
 
     buildTypes {
         release {
+            // Sin optimización: con ella activada la versión release se cerraba al abrir
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
