@@ -6,8 +6,8 @@ import androidx.room.PrimaryKey
 // Tabla "promociones" de la base de datos (Room). Las crea Administración.
 @Entity(tableName = "promociones")
 data class PromocionEntity(
-    // Room pone el número solo (1, 2, 3...)
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    // Ahora el id lo pone el servidor (ms-catalogo), por eso ya no es autoGenerate
+    @PrimaryKey val id: Int = 0,
     val titulo: String,
     val descripcion: String,
     // Porcentaje de descuento, por ejemplo 20

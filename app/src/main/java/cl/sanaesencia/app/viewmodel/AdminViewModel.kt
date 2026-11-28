@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import retrofit2.HttpException
+import java.io.IOException
 
 // ViewModel de Administración: ocupación de boxes, alertas de deserción y promociones.
 // Es AndroidViewModel porque necesita el Context para abrir la base de datos.
@@ -65,7 +67,10 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
                 _citas.value = lista
             }
         }
+        // Trae las promociones de ms-catalogo; si falla, se ven las guardadas en Room
+        sincronizarPromociones()
     }
+
 
     // ---------- Panel: ocupación de los 8 boxes ----------
 
@@ -147,19 +152,73 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
         return listOfNotNull(errores.titulo, errores.descripcion, errores.descuento, errores.segmento).isEmpty()
     }
 
-    // Si todo está bien, guarda en Room y vuelve a la lista con mensaje de éxito
+    // Pide las promociones al servidor. Cada error se captura por separado
+    fun sincronizarPromociones() {
+        viewModelScope.launch {
+            try {
+                repositorio.sincronizar()
+            } catch (e: IOException) {
+                _formulario.update { it.copy(mensajeError = "Sin conexión con el servidor. Se muestran las promociones guardadas") }
+            } catch (e: HttpException) {
+                _formulario.update { it.copy(mensajeError = "Error del servidor (${e.code()}). Se muestran las promociones guardadas") }
+            }
+        }
+    }
+
+    // Abre el formulario con los datos de una promoción para editarla
+    fun editarPromocion(promocion: Promocion) {
+        _formulario.value = PromocionUiState(
+            titulo = promocion.titulo,
+            descripcion = promocion.descripcion,
+            descuento = promocion.descuento.toString(),
+            segmento = promocion.segmento,
+            mostrarFormulario = true,
+            idEditando = promocion.id
+        )
+    }
+
+    // Si todo está bien, crea (POST) o edita (PUT) en el servidor y vuelve a la lista.
+    // Los errores del servidor (400, 409) y la falta de conexión se muestran en el formulario
     fun guardarPromocion() {
         if (!validarFormulario()) return
         val actual = _formulario.value
+        val titulo = actual.titulo.trim()
+        val descripcion = actual.descripcion.trim()
+        // Ya se validó que es un número, el ?: 0 es solo por seguridad
+        val descuento = actual.descuento.trim().toIntOrNull() ?: 0
+        _formulario.update { it.copy(cargando = true, mensajeError = null) }
         viewModelScope.launch {
-            repositorio.agregar(
-                titulo = actual.titulo.trim(),
-                descripcion = actual.descripcion.trim(),
-                // Ya se validó que es un número, el ?: 0 es solo por seguridad
-                descuento = actual.descuento.trim().toIntOrNull() ?: 0,
-                segmento = actual.segmento
-            )
-            _formulario.value = PromocionUiState(mensajeExito = "Promoción \"${actual.titulo.trim()}\" guardada")
+            try {
+                val id = actual.idEditando
+                if (id == null) {
+                    repositorio.crear(titulo, descripcion, descuento, actual.segmento)
+                } else {
+                    repositorio.actualizar(id, titulo, descripcion, descuento, actual.segmento)
+                }
+                val accion = if (id == null) "creada" else "actualizada"
+                _formulario.value = PromocionUiState(mensajeExito = "Promoción \"$titulo\" $accion")
+            } catch (e: HttpException) {
+                // 400 datos inválidos o 409 título repetido: se muestra el mensaje del servidor
+                val mensaje = repositorio.mensajeDeError(e) ?: "Error del servidor (${e.code()})"
+                _formulario.update { it.copy(cargando = false, mensajeError = mensaje) }
+            } catch (e: IOException) {
+                _formulario.update { it.copy(cargando = false, mensajeError = "No se pudo conectar con el servidor. Revisa tu conexión") }
+            }
+        }
+    }
+
+    // DELETE en el servidor y luego se borra de Room
+    fun eliminarPromocion(promocion: Promocion) {
+        viewModelScope.launch {
+            try {
+                repositorio.eliminar(promocion.id)
+                _formulario.value = PromocionUiState(mensajeExito = "Promoción \"${promocion.titulo}\" eliminada")
+            } catch (e: HttpException) {
+                val mensaje = repositorio.mensajeDeError(e) ?: "Error del servidor (${e.code()})"
+                _formulario.update { it.copy(mensajeExito = null, mensajeError = mensaje) }
+            } catch (e: IOException) {
+                _formulario.update { it.copy(mensajeExito = null, mensajeError = "No se pudo conectar con el servidor. Revisa tu conexión") }
+            }
         }
     }
 }

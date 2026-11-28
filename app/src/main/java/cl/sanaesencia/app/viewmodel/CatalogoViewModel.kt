@@ -8,6 +8,8 @@ import cl.sanaesencia.app.repository.CatalogoRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 
 // Catálogo del centro con filtros por especialidad y modalidad (guía 11).
 // Se crea una sola vez en AppNavigation y se pasa a las pantallas.
@@ -24,6 +26,31 @@ class CatalogoViewModel : ViewModel() {
         )
     )
     val estado: StateFlow<CatalogoUiState> = _estado
+
+    // Al crear el ViewModel se pide el catálogo al servidor (solo en la app real, no en las vistas previas)
+    init {
+        if (repositorio.tieneBaseDeDatos()) {
+            cargarCatalogo()
+        }
+    }
+
+    // Sincroniza con ms-catalogo y vuelve a armar la pantalla con lo que quedó en Room
+    fun cargarCatalogo() {
+        _estado.update { it.copy(cargando = true, mensaje = null) }
+        viewModelScope.launch {
+            val aviso = repositorio.sincronizar()
+            _estado.update {
+                it.copy(
+                    cargando = false,
+                    mensaje = aviso,
+                    servicios = filtrar(it.especialidadElegida, it.modalidadElegida),
+                    especialidades = armarEspecialidades(),
+                    terapeutas = repositorio.obtenerTerapeutas(),
+                    productos = repositorio.obtenerProductos()
+                )
+            }
+        }
+    }
 
     // Lista de especialidades sin repetir: parte con "Todas" y agrega cada una solo una vez
     private fun armarEspecialidades(): List<String> {

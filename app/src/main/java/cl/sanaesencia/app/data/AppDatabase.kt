@@ -7,7 +7,13 @@ import androidx.room.RoomDatabase
 
 // Base de datos local de la app (Room).
 // Cada integrante agrega su tabla en "entities" y su DAO abajo.
-@Database(entities = [UsuarioEntity::class, PromocionEntity::class, CitaEntity::class], version = 3)
+@Database(
+    entities = [
+        UsuarioEntity::class, PromocionEntity::class, CitaEntity::class,
+        ServicioEntity::class, TerapeutaEntity::class, ProductoEntity::class
+    ],
+    version = 4
+)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun usuarioDao(): UsuarioDao
@@ -18,6 +24,8 @@ abstract class AppDatabase : RoomDatabase() {
     // Tabla de citas (Agendamiento)
     abstract fun citaDao(): CitaDao
 
+    // Copia del catálogo que viene de ms-catalogo (servicios, terapeutas y productos)
+    abstract fun catalogoDao(): CatalogoDao
     companion object {
         // Se guarda aquí para crear la base de datos una sola vez
         private var instancia: AppDatabase? = null
