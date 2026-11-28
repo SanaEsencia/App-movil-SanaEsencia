@@ -22,6 +22,7 @@ import cl.sanaesencia.app.ui.components.ServicioItem
 import cl.sanaesencia.app.viewmodel.AgendaViewModel
 import cl.sanaesencia.app.viewmodel.CatalogoViewModel
 import cl.sanaesencia.app.viewmodel.MainViewModel
+import cl.sanaesencia.app.ui.components.MensajeAnimado
 
 // Cuántos servicios se ven por página (no usamos scroll). Si sobra espacio se puede subir a 2.
 private const val SERVICIOS_POR_PAGINA = 1
@@ -47,6 +48,8 @@ fun ServiciosScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // Aviso si no hay conexión con ms-catalogo (se muestran los datos guardados)
+        MensajeAnimado(texto = estado.mensaje, esError = true)
         // Filtro de especialidad
         Button(
             onClick = {

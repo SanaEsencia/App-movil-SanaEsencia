@@ -24,6 +24,7 @@ import cl.sanaesencia.app.ui.components.TerapeutaItem
 import cl.sanaesencia.app.ui.theme.AppSanaesencia_Grupo8Theme
 import cl.sanaesencia.app.viewmodel.CatalogoViewModel
 import cl.sanaesencia.app.viewmodel.MainViewModel
+import cl.sanaesencia.app.ui.components.MensajeAnimado
 
 // Lista de profesionales del centro, de 3 en 3 (no usamos scroll)
 @Composable
@@ -41,6 +42,8 @@ fun ProfesionalesScreen(catalogoViewModel: CatalogoViewModel, modifier: Modifier
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Aviso si no hay conexión con ms-catalogo (se muestran los datos guardados)
+        MensajeAnimado(texto = estado.mensaje, esError = true)
         Text("Conoce a nuestro equipo", style = MaterialTheme.typography.titleLarge)
 
         if (paginas.isEmpty()) {

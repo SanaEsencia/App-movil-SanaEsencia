@@ -11,7 +11,12 @@ data class CatalogoUiState(
     val modalidadElegida: Modalidad? = null,
     // Estos dos no se filtran: los usan las pantallas de profesionales y productos
     val terapeutas: List<Terapeuta> = emptyList(),
-    val productos: List<Producto> = emptyList()
+    val productos: List<Producto> = emptyList(),
+    // true mientras se descarga el catálogo del servidor
+    val cargando: Boolean = false,
+    // Aviso si no se pudo conectar (null = sin aviso)
+    val mensaje: String? = null
+
 ) {
     companion object {
         const val TODAS = "Todas"
