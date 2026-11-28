@@ -27,7 +27,10 @@ object RetrofitInstance {
     val usuariosApi: UsuarioApiService by lazy {
         crear(URL_USUARIOS).create(UsuarioApiService::class.java)
     }
-
+    //Api externa del clima
+    val climaApi: ClimaApiService by lazy {
+        crear(URL_CLIMA).create(ClimaApiService::class.java)
+    }
 
     // Servicio del catálogo (servicios, profesionales, productos y promociones)
     val catalogoApi: CatalogoApiService by lazy {

@@ -36,6 +36,7 @@ import cl.sanaesencia.app.viewmodel.TerapeutaViewModel
 import cl.sanaesencia.app.viewmodel.AdminViewModel
 import cl.sanaesencia.app.viewmodel.AgendaViewModel
 import cl.sanaesencia.app.viewmodel.CatalogoViewModel
+import cl.sanaesencia.app.viewmodel.ClimaViewModel
 import cl.sanaesencia.app.viewmodel.MainViewModel
 import cl.sanaesencia.app.viewmodel.PerfilViewModel
 import cl.sanaesencia.app.viewmodel.RegistroViewModel
@@ -55,13 +56,19 @@ fun AppNavigation(anchoPantalla: WindowWidthSizeClass) {
     val adminViewModel: AdminViewModel = viewModel()
     val perfilViewModel: PerfilViewModel = viewModel()
     val terapeutaViewModel: TerapeutaViewModel = viewModel()
+    val climaViewModel: ClimaViewModel = viewModel()
 
     // Usuario conectado (null = nadie) y si todavía se revisa la sesión guardada
     val usuario by sesionViewModel.usuario.collectAsState()
     val revisandoSesion by sesionViewModel.revisandoSesion.collectAsState()
 
     // Servicios que se muestran en el inicio
-    val servicios = remember { CatalogoRepository().obtenerServicios() }
+    // Se vuelve a leer cuando llega el catálogo de ms-catalogo
+    val catalogo by catalogoViewModel.estado.collectAsState()
+    val servicios = remember(catalogo) { CatalogoRepository().obtenerServicios() }
+
+    // Clima de la API externa
+    val clima by climaViewModel.estado.collectAsState()
 
     // Escucha las órdenes del MainViewModel y cambia de pantalla
     LaunchedEffect(key1 = Unit) {
@@ -126,7 +133,9 @@ fun AppNavigation(anchoPantalla: WindowWidthSizeClass) {
             // Paciente
             composable(Screen.Inicio.route) {
                 PantallaInterna("Inicio", Screen.Inicio, usuario, mainViewModel, cerrarSesion) { actual, modifier ->
-                    InicioScreen(actual, servicios, anchoPantalla, mainViewModel, modifier)
+                    // Pide el clima cada vez que se entra al Inicio
+                    LaunchedEffect(key1 = Unit) { climaViewModel.cargarClima() }
+                    InicioScreen(actual, servicios, anchoPantalla, mainViewModel, modifier, clima)
                 }
             }
             composable(Screen.Servicios.route) {

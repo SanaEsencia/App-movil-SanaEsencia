@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import cl.sanaesencia.app.model.ClimaUiState
 import cl.sanaesencia.app.model.Rol
 import cl.sanaesencia.app.model.Servicio
 import cl.sanaesencia.app.model.Usuario
@@ -37,23 +38,24 @@ fun InicioScreen(
     servicios: List<Servicio>,
     anchoPantalla: WindowWidthSizeClass,
     mainViewModel: MainViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    clima: ClimaUiState = ClimaUiState()
 ) {
     when (anchoPantalla) {
-        WindowWidthSizeClass.Compact -> InicioCompacto(usuario, servicios, mainViewModel, modifier)
-        WindowWidthSizeClass.Medium -> InicioMediano(usuario, servicios, mainViewModel, modifier)
-        else -> InicioExpandido(usuario, servicios, mainViewModel, modifier)
+        WindowWidthSizeClass.Compact -> InicioCompacto(usuario, servicios, mainViewModel, clima, modifier)
+        WindowWidthSizeClass.Medium -> InicioMediano(usuario, servicios, mainViewModel, clima, modifier)
+        else -> InicioExpandido(usuario, servicios, mainViewModel, clima, modifier)
     }
 }
 
 // Celular vertical: todo en una columna y los servicios de 2 en 2
 @Composable
-fun InicioCompacto(usuario: Usuario, servicios: List<Servicio>, mainViewModel: MainViewModel, modifier: Modifier = Modifier) {
+fun InicioCompacto(usuario: Usuario, servicios: List<Servicio>, mainViewModel: MainViewModel, clima: ClimaUiState, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Saludo(usuario)
+        Saludo(usuario, clima)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BotonesAccesos(mainViewModel)
         }
@@ -63,7 +65,7 @@ fun InicioCompacto(usuario: Usuario, servicios: List<Servicio>, mainViewModel: M
 
 // Celular horizontal o tablet chica: saludo a la izquierda y servicios a la derecha
 @Composable
-fun InicioMediano(usuario: Usuario, servicios: List<Servicio>, mainViewModel: MainViewModel, modifier: Modifier = Modifier) {
+fun InicioMediano(usuario: Usuario, servicios: List<Servicio>, mainViewModel: MainViewModel, clima: ClimaUiState, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxSize().padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp)
@@ -72,7 +74,7 @@ fun InicioMediano(usuario: Usuario, servicios: List<Servicio>, mainViewModel: Ma
             modifier = Modifier.width(240.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Saludo(usuario)
+            Saludo(usuario, clima)
             BotonesAccesos(mainViewModel)
         }
         ServiciosPaginados(servicios, porPagina = 2, modifier = Modifier.fillMaxWidth())
@@ -81,7 +83,7 @@ fun InicioMediano(usuario: Usuario, servicios: List<Servicio>, mainViewModel: Ma
 
 // Tablet: panel de bienvenida más grande y más servicios por página
 @Composable
-fun InicioExpandido(usuario: Usuario, servicios: List<Servicio>, mainViewModel: MainViewModel, modifier: Modifier = Modifier) {
+fun InicioExpandido(usuario: Usuario, servicios: List<Servicio>, mainViewModel: MainViewModel, clima: ClimaUiState, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxSize().padding(32.dp),
         horizontalArrangement = Arrangement.spacedBy(48.dp)
@@ -95,19 +97,27 @@ fun InicioExpandido(usuario: Usuario, servicios: List<Servicio>, mainViewModel: 
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.primary
             )
-            Saludo(usuario)
+            Saludo(usuario, clima)
             BotonesAccesos(mainViewModel)
         }
         ServiciosPaginados(servicios, porPagina = 4, modifier = Modifier.fillMaxWidth())
     }
 }
 
-// Saludo con el nombre del usuario conectado
+// Saludo con el nombre del usuario conectado y el clima de Los Vilos
 @Composable
-fun Saludo(usuario: Usuario) {
+fun Saludo(usuario: Usuario, clima: ClimaUiState) {
     Column {
         Text("Hola, ${usuario.nombre}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
         Text("Acompañamos tu bienestar integral", style = MaterialTheme.typography.bodyLarge)
+        // Según el estado: cargando, error o el dato de la API externa
+        if (clima.cargando) {
+            Text("Cargando clima...")
+        } else if (clima.error != null) {
+            Text(clima.error, color = MaterialTheme.colorScheme.error)
+        } else {
+            Text("Los Vilos: ${clima.temperatura} °C · ${clima.descripcion}")
+        }
     }
 }
 
