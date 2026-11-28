@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -40,7 +41,8 @@ import cl.sanaesencia.app.ui.theme.AppSanaesencia_Grupo8Theme
 import cl.sanaesencia.app.viewmodel.AdminViewModel
 import cl.sanaesencia.app.viewmodel.MainViewModel
 
-// Promociones para baja demanda: lista o formulario según el estado (guía 11)
+// Promociones para baja demanda: lista o formulario según el estado (guía 11).
+// Crear, editar y eliminar se hacen en ms-catalogo
 @Composable
 fun PromocionesScreen(adminViewModel: AdminViewModel, modifier: Modifier = Modifier) {
     val promociones by adminViewModel.promociones.collectAsState()
@@ -61,23 +63,29 @@ fun PromocionesScreen(adminViewModel: AdminViewModel, modifier: Modifier = Modif
         PromocionLista(
             promociones = promociones,
             mensajeExito = formulario.mensajeExito,
+            mensajeError = formulario.mensajeError,
             onNueva = { adminViewModel.abrirFormulario() },
+            onEditar = { adminViewModel.editarPromocion(it) },
+            onEliminar = { adminViewModel.eliminarPromocion(it) },
             modifier = modifier
         )
     }
 }
 
-// Lista de promociones guardadas, de 3 en 3
+// Lista de promociones guardadas, de 2 en 2, con botones para editar y eliminar
 @Composable
 fun PromocionLista(
     promociones: List<Promocion>,
     mensajeExito: String?,
+    mensajeError: String?,
     onNueva: () -> Unit,
+    onEditar: (Promocion) -> Unit,
+    onEliminar: (Promocion) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var pagina by remember { mutableStateOf(0) }
-    val paginas = promociones.chunked(3)
-    // Si la página ya no existe (por ejemplo cambió la lista), vuelve a la primera
+    val paginas = promociones.chunked(2)
+    // Si la página ya no existe (por ejemplo se eliminó una), vuelve a la primera
     val paginaActual = if (pagina < paginas.size) pagina else 0
 
     Column(
@@ -98,8 +106,9 @@ fun PromocionLista(
             }
         }
 
-        // Aparece con animación después de guardar
+        // Aparecen con animación después de guardar, eliminar o si falla el servidor
         MensajeAnimado(texto = mensajeExito, esError = false)
+        MensajeAnimado(texto = mensajeError, esError = true)
 
         if (paginas.isEmpty()) {
             Text("Aún no hay promociones. Crea la primera con el botón Nueva.")
@@ -113,6 +122,10 @@ fun PromocionLista(
                         style = MaterialTheme.typography.labelMedium
                     )
                     Text(promocion.descripcion, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onEditar(promocion) }) { Text("Editar") }
+                        OutlinedButton(onClick = { onEliminar(promocion) }) { Text("Eliminar") }
+                    }
                 }
             }
             Paginador(
@@ -125,7 +138,7 @@ fun PromocionLista(
     }
 }
 
-// Formulario para crear una promoción, con error por campo (guía 11)
+// Formulario para crear o editar una promoción, con error por campo (guía 11)
 @Composable
 fun PromocionFormulario(
     estado: PromocionUiState,
@@ -143,7 +156,8 @@ fun PromocionFormulario(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Nueva promoción", style = MaterialTheme.typography.titleLarge)
+        val tituloPantalla = if (estado.idEditando == null) "Nueva promoción" else "Editar promoción"
+        Text(tituloPantalla, style = MaterialTheme.typography.titleLarge)
 
         CampoTexto(
             valor = estado.titulo,
@@ -180,13 +194,18 @@ fun PromocionFormulario(
         }
         // Error del segmento con ícono (aparece animado)
         MensajeAnimado(texto = estado.errores.segmento, esError = true)
+        // Error que devolvió el servidor (409 título repetido, 400) o sin conexión
+        MensajeAnimado(texto = estado.mensajeError, esError = true)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Button(onClick = onCancelar) { Text("Cancelar") }
-            Button(onClick = onGuardar) { Text("Guardar") }
+            // Se desactiva mientras se espera la respuesta para no guardar dos veces
+            Button(onClick = onGuardar, enabled = !estado.cargando) {
+                Text(if (estado.cargando) "Guardando..." else "Guardar")
+            }
         }
     }
 }
@@ -207,8 +226,11 @@ fun PromocionListaPreview() {
                     Promocion(1, "Vuelve a tu terapia", "Descuento para pacientes que no vienen hace un mes.", 20, "Inactivos"),
                     Promocion(2, "Primera sesión", "Descuento en la primera evaluación del neurodesarrollo.", 15, "Nuevos")
                 ),
-                mensajeExito = "Promoción \"Primera sesión\" guardada",
+                mensajeExito = "Promoción \"Primera sesión\" creada",
+                mensajeError = null,
                 onNueva = {},
+                onEditar = {},
+                onEliminar = {},
                 modifier = modifier
             )
         }
@@ -233,6 +255,7 @@ fun PromocionFormularioPreview() {
                     descuento = "80",
                     segmento = "Inactivos",
                     mostrarFormulario = true,
+                    mensajeError = "Ya existe una promocion con ese titulo",
                     errores = PromocionErrores(
                         titulo = "El título debe tener al menos 5 caracteres",
                         descripcion = "Ingresa una descripción",

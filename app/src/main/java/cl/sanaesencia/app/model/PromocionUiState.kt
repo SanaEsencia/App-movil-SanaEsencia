@@ -10,8 +10,14 @@ data class PromocionUiState(
     val segmento: String = "",
     // true = se ve el formulario, false = se ve la lista de promociones
     val mostrarFormulario: Boolean = false,
-    // Mensaje verde después de guardar (null = no se muestra)
+    // null = promoción nueva; con número = se está editando esa promoción
+    val idEditando: Int? = null,
+    // true mientras se espera la respuesta del servidor
+    val cargando: Boolean = false,
+    // Mensaje verde después de guardar o eliminar (null = no se muestra)
     val mensajeExito: String? = null,
+    // Mensaje rojo si el servidor falló o no hay conexión (null = no se muestra)
+    val mensajeError: String? = null,
     val errores: PromocionErrores = PromocionErrores()
 ) {
     companion object {
