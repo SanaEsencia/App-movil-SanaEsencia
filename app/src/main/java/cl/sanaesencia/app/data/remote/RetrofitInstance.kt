@@ -27,5 +27,12 @@ object RetrofitInstance {
     val usuariosApi: UsuarioApiService by lazy {
         crear(URL_USUARIOS).create(UsuarioApiService::class.java)
     }
+
+
+    // Servicio del catálogo (servicios, profesionales, productos y promociones)
+    val catalogoApi: CatalogoApiService by lazy {
+        crear(URL_CATALOGO).create(CatalogoApiService::class.java)
+    }
+
     // val usuariosApi: UsuarioApiService by lazy { crear(URL_USUARIOS).create(UsuarioApiService::class.java) }
 }
