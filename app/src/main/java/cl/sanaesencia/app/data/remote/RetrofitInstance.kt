@@ -34,5 +34,10 @@ object RetrofitInstance {
         crear(URL_CATALOGO).create(CatalogoApiService::class.java)
     }
 
+    // Servicio de la agenda (citas)
+    val citasApi: CitaApiService by lazy {
+        crear(URL_AGENDA).create(CitaApiService::class.java)
+    }
+
     // val usuariosApi: UsuarioApiService by lazy { crear(URL_USUARIOS).create(UsuarioApiService::class.java) }
 }
