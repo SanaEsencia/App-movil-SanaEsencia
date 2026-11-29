@@ -40,14 +40,6 @@ android {
         }
     }
 
-    buildTypes {
-        release {
-            // Sin optimización: con ella activada la versión release se cerraba al abrir
-            optimization {
-                enable = false
-            }
-        }
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
