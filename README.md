@@ -83,3 +83,10 @@ app/src/main/java/cl/sanaesencia/app/
 ## Privacidad
 
 La app usa solo datos ficticios, de acuerdo con la Ley 19.628 y la Ley 21.719 sobre protección de datos personales.
+
+## APK firmado
+
+- APK firmado: `apk/SanaEsencia-release.apk`
+- Keystore: `keystore/sanaesencia.jks` (alias `sanaesencia`)
+- Configuración de firma: bloque `signingConfigs` en `app/build.gradle.kts`, usado por el `buildType` release
+- Generado con Build → Generate Signed App Bundle or APK (AAB para la entrega en AVA y APK para instalar)

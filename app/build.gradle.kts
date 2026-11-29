@@ -19,6 +19,26 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Firma de la version release con el keystore del equipo (APK y AAB firmados)
+    signingConfigs {
+        create("release") {
+            storeFile = file("../keystore/sanaesencia.jks")
+            storePassword = "sanaesencia123"
+            keyAlias = "sanaesencia"
+            keyPassword = "sanaesencia123"
+        }
+    }
+
+    buildTypes {
+        release {
+            // Sin optimización: con ella activada la versión release se cerraba al abrir
+            optimization {
+                enable = false
+            }
+            // Usa la firma de arriba al generar la version release
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
 
     buildTypes {
         release {
