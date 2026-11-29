@@ -10,6 +10,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,7 @@ import cl.sanaesencia.app.model.Usuario
 import cl.sanaesencia.app.navigation.Screen
 import cl.sanaesencia.app.ui.components.BotonOpcion
 import cl.sanaesencia.app.ui.components.CitaItem
+import cl.sanaesencia.app.ui.components.MensajeAnimado
 import cl.sanaesencia.app.ui.components.Paginador
 import cl.sanaesencia.app.viewmodel.AgendaViewModel
 import cl.sanaesencia.app.viewmodel.MainViewModel
@@ -36,6 +38,12 @@ fun MisCitasScreen(
     modifier: Modifier = Modifier
 ) {
     val citas by agendaViewModel.citas.collectAsState()
+    val aviso by agendaViewModel.aviso.collectAsState()
+
+    // Al abrir la pantalla se piden las citas al día a ms-agenda
+    LaunchedEffect(Unit) {
+        agendaViewModel.sincronizarCitas()
+    }
     // false = próximas, true = historial
     var verHistorial by remember { mutableStateOf(false) }
     var pagina by remember { mutableStateOf(0) }
@@ -57,6 +65,9 @@ fun MisCitasScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // Aviso de conexión (sin internet, o no se pudo cancelar)
+        MensajeAnimado(texto = aviso, esError = true)
+
         // Dos botones para cambiar de lista
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BotonOpcion(

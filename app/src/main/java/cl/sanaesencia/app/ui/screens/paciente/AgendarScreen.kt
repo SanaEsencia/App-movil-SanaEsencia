@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,13 @@ fun AgendarScreen(
     // Se lee aquí para que la pantalla se redibuje si cambian las horas ocupadas
     val citas by agendaViewModel.citas.collectAsState()
     val confirmada = estado.citaConfirmada
+    val aviso by agendaViewModel.aviso.collectAsState()
+
+    // Al abrir la pantalla: citas al día desde ms-agenda y feriados desde la API externa
+    LaunchedEffect(Unit) {
+        agendaViewModel.sincronizarCitas()
+        agendaViewModel.cargarFeriados()
+    }
 
     Column(
         modifier = modifier
@@ -55,6 +63,8 @@ fun AgendarScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // Aviso de conexión (sin internet o error del servidor)
+        MensajeAnimado(texto = aviso, esError = true)
         if (confirmada != null) {
             CitaAgendada(confirmada, agendaViewModel, mainViewModel)
         } else {
@@ -175,6 +185,20 @@ private fun PasoProfesionalYFecha(estado: AgendaUiState, agendaViewModel: Agenda
         onSiguiente = { agendaViewModel.cambiarPaginaFechas(1) }
     )
     TextoError(estado.errores.fecha)
+
+    // Feriados de la página de fechas que se ve, traídos de la API externa (no se puede agendar en ellos)
+    val feriados by agendaViewModel.feriados.collectAsState()
+    for (dia in semana) {
+        val texto = Fechas.formatear(dia)
+        val nombre = feriados[texto]
+        if (nombre != null) {
+            Text(
+                "Feriado ${Fechas.diaMes(dia)}: $nombre",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
 }
 
 // Paso 3: horas libres del día elegido y motivo de la consulta

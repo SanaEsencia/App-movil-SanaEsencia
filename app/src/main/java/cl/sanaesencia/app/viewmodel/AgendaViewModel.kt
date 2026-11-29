@@ -17,6 +17,7 @@ import cl.sanaesencia.app.model.Terapeuta
 import cl.sanaesencia.app.model.Usuario
 import cl.sanaesencia.app.repository.CatalogoRepository
 import cl.sanaesencia.app.repository.CitaRepository
+import cl.sanaesencia.app.repository.FeriadoRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
+import java.time.LocalDate
 
 // ViewModel del agendamiento: formulario de 4 pasos (guía 11) y lista de citas guardadas en Room (guía 12).
 // Es AndroidViewModel porque necesita el Context para abrir la base de datos.
@@ -31,6 +33,7 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
 
     private val repositorio = CitaRepository(AppDatabase.obtener(application).citaDao())
     private val catalogo = CatalogoRepository()
+    private val feriadosRepositorio = FeriadoRepository()
 
     // Todas las citas guardadas (se actualiza sola cuando se agrega o cancela una)
     private val _citas = MutableStateFlow<List<Cita>>(emptyList())
@@ -40,6 +43,14 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
     private val _estado = MutableStateFlow(AgendaUiState())
     val estado: StateFlow<AgendaUiState> = _estado
 
+    // Feriados de las fechas que se pueden agendar: "dd/MM/yyyy" -> nombre (API externa)
+    private val _feriados = MutableStateFlow<Map<String, String>>(emptyMap())
+    val feriados: StateFlow<Map<String, String>> = _feriados
+
+    // Aviso para el usuario cuando falla la conexión o el servidor (null = sin aviso)
+    private val _aviso = MutableStateFlow<String?>(null)
+    val aviso: StateFlow<String?> = _aviso
+
     // Escucha la tabla de citas desde que se crea el ViewModel
     init {
         viewModelScope.launch {
@@ -48,13 +59,35 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         // Trae las citas de ms-agenda a Room; si no hay conexión se ven las guardadas
+        sincronizarCitas()
+    }
+
+    // ---------- Datos del servidor y de la API externa ----------
+
+    // GET a ms-agenda. Si falla, la pantalla sigue mostrando la copia de Room, pero con un aviso
+    fun sincronizarCitas() {
         viewModelScope.launch {
             try {
                 repositorio.sincronizar()
+                _aviso.value = null
             } catch (error: IOException) {
-                // Sin conexión: se siguen mostrando las citas guardadas en Room
+                _aviso.value = "Sin conexión con el servidor: se muestran las citas guardadas en el teléfono"
             } catch (error: HttpException) {
-                // Error del servidor: se siguen mostrando las citas guardadas en Room
+                _aviso.value = "El servidor de la agenda respondió con error (${error.code()}): se muestran las citas guardadas"
+            }
+        }
+    }
+
+    // Feriados de hoy a 60 días, desde la API externa Nager.Date
+    fun cargarFeriados() {
+        viewModelScope.launch {
+            try {
+                val hoy = LocalDate.now()
+                _feriados.value = feriadosRepositorio.feriadosEntre(hoy, hoy.plusDays(Fechas.DIAS_MAXIMOS.toLong()))
+            } catch (error: IOException) {
+                _aviso.value = "No se pudieron cargar los feriados: revisa tu conexión"
+            } catch (error: HttpException) {
+                _aviso.value = "No se pudieron cargar los feriados (error ${error.code()})"
             }
         }
     }
@@ -149,8 +182,10 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         _estado.update { it.copy(modalidad = modalidad, hora = "", errores = it.errores.copy(modalidad = null)) }
     }
 
+    // Si la fecha es feriado, el error aparece al tiro bajo el campo
     fun elegirFecha(fecha: String) {
-        _estado.update { it.copy(fecha = fecha, hora = "", errores = it.errores.copy(fecha = null)) }
+        val errorFeriado = Validaciones.fechaFeriado(fecha, _feriados.value)
+        _estado.update { it.copy(fecha = fecha, hora = "", errores = it.errores.copy(fecha = errorFeriado)) }
     }
 
     fun elegirHora(hora: String) {
@@ -176,7 +211,7 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
             2 -> AgendaErrores(
                 profesional = Validaciones.profesionalElegido(e.terapeutaId),
                 modalidad = Validaciones.modalidadElegida(e.modalidad),
-                fecha = Validaciones.fechaCita(e.fecha)
+                fecha = Validaciones.fechaCita(e.fecha) ?: Validaciones.fechaFeriado(e.fecha, _feriados.value)
             )
             3 -> AgendaErrores(
                 hora = Validaciones.horaElegida(e.hora),
@@ -237,6 +272,8 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
                 // 400 (regla de horario) o 409 (profesional o boxes ocupados): mensaje del servidor
                 val mensaje = repositorio.mensajeDeError(error) ?: "Error del servidor (${error.code()})"
                 _estado.update { it.copy(errorGeneral = mensaje) }
+                // Se actualizan las citas para que las horas libres muestren lo que ya se ocupó
+                sincronizarCitas()
             } catch (error: IOException) {
                 _estado.update { it.copy(errorGeneral = "No se pudo conectar con el servidor. Revisa tu conexión") }
             }
@@ -269,10 +306,14 @@ class AgendaViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             try {
                 repositorio.actualizarEstado(id, EstadoCita.CANCELADA)
+                _aviso.value = null
             } catch (error: HttpException) {
-                // Si el servidor rechaza el cambio, la cita queda como estaba
+                // El servidor rechazó el cambio: la cita queda como estaba y se muestra su mensaje
+                val mensaje = repositorio.mensajeDeError(error) ?: "error ${error.code()}"
+                _aviso.value = "No se pudo cancelar la cita: $mensaje"
             } catch (error: IOException) {
                 // Sin conexión no se cancela: la cita queda como estaba
+                _aviso.value = "No se pudo cancelar la cita: sin conexión con el servidor"
             }
         }
     }

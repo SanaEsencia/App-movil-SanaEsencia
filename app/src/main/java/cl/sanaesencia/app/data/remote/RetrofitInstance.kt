@@ -42,5 +42,10 @@ object RetrofitInstance {
         crear(URL_AGENDA).create(CitaApiService::class.java)
     }
 
+    // API externa de feriados de Chile (Nager.Date)
+    val feriadosApi: FeriadoApiService by lazy {
+        crear(URL_FERIADOS).create(FeriadoApiService::class.java)
+    }
+
     // val usuariosApi: UsuarioApiService by lazy { crear(URL_USUARIOS).create(UsuarioApiService::class.java) }
 }

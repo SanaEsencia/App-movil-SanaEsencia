@@ -104,6 +104,12 @@ object Validaciones {
         }
     }
 
+    // La fecha no puede ser feriado (los feriados vienen de la API externa)
+    fun fechaFeriado(valor: String, feriados: Map<String, String>): String? {
+        val nombre = feriados[valor] ?: return null
+        return "El $valor es feriado ($nombre): el centro no atiende"
+    }
+
     fun horaElegida(valor: String): String? =
         if (valor.isBlank()) "Elige un horario" else null
 
