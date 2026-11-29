@@ -69,6 +69,16 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
         }
         // Trae las promociones de ms-catalogo; si falla, se ven las guardadas en Room
         sincronizarPromociones()
+        // Trae las citas de ms-agenda para el panel de boxes y las alertas
+        viewModelScope.launch {
+            try {
+                repositorioCitas.sincronizar()
+            } catch (e: IOException) {
+                // Sin conexión: el panel usa las citas guardadas en Room
+            } catch (e: HttpException) {
+                // Error del servidor: el panel usa las citas guardadas en Room
+            }
+        }
     }
 
 

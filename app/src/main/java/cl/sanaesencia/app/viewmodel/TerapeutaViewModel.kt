@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import retrofit2.HttpException
+import java.io.IOException
 
 // ViewModel del terapeuta: sus pacientes con riesgo de deserción y su agenda (Room).
 class TerapeutaViewModel(application: Application) : AndroidViewModel(application) {
@@ -28,10 +30,24 @@ class TerapeutaViewModel(application: Application) : AndroidViewModel(applicatio
     private val _citas = MutableStateFlow<List<Cita>>(emptyList())
     val citas: StateFlow<List<Cita>> = _citas
 
+    // Mensaje rojo si no se pudo cambiar el estado en el servidor (null = sin mensaje)
+    private val _mensajeError = MutableStateFlow<String?>(null)
+    val mensajeError: StateFlow<String?> = _mensajeError
+
     init {
         viewModelScope.launch {
             repositorio.obtenerCitas().collectLatest { lista ->
                 _citas.value = lista
+            }
+        }
+        // Trae las citas de ms-agenda a Room; si falla, se ven las guardadas
+        viewModelScope.launch {
+            try {
+                repositorio.sincronizar()
+            } catch (e: IOException) {
+                _mensajeError.value = "Sin conexión con el servidor. Se muestra la agenda guardada"
+            } catch (e: HttpException) {
+                _mensajeError.value = "Error del servidor (${e.code()}). Se muestra la agenda guardada"
             }
         }
     }
@@ -58,17 +74,28 @@ class TerapeutaViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun nombreServicio(id: Int): String = catalogo.buscarServicio(id)?.nombre ?: "Servicio"
 
-    // Marca la sesión como realizada (cuenta para la continuidad del paciente)
+    // Marca la sesión como realizada en el servidor (cuenta para la continuidad del paciente)
     fun marcarRealizada(id: Int) {
-        viewModelScope.launch {
-            repositorio.actualizarEstado(id, EstadoCita.COMPLETADA)
-        }
+        cambiarEstado(id, EstadoCita.COMPLETADA)
     }
 
     // El paciente no vino o avisó: se cancela y el box queda libre
     fun cancelar(id: Int) {
+        cambiarEstado(id, EstadoCita.CANCELADA)
+    }
+
+    // PUT a ms-agenda. Cada error se captura por separado para mostrar un mensaje claro
+    private fun cambiarEstado(id: Int, estado: EstadoCita) {
+        _mensajeError.value = null
         viewModelScope.launch {
-            repositorio.actualizarEstado(id, EstadoCita.CANCELADA)
+            try {
+                repositorio.actualizarEstado(id, estado)
+            } catch (e: HttpException) {
+                val mensaje = repositorio.mensajeDeError(e) ?: "Error del servidor (${e.code()})"
+                _mensajeError.value = mensaje
+            } catch (e: IOException) {
+                _mensajeError.value = "No se pudo conectar con el servidor. Revisa tu conexión"
+            }
         }
     }
 }

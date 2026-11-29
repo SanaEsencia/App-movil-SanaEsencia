@@ -26,11 +26,13 @@ import cl.sanaesencia.app.ui.components.BotonOpcion
 import cl.sanaesencia.app.ui.components.CitaItem
 import cl.sanaesencia.app.ui.components.Paginador
 import cl.sanaesencia.app.viewmodel.TerapeutaViewModel
+import cl.sanaesencia.app.ui.components.MensajeAnimado
 
 // Pantalla del terapeuta: sus pacientes con riesgo de deserción y su agenda
 @Composable
 fun MisPacientesScreen(terapeutaViewModel: TerapeutaViewModel, usuario: Usuario, modifier: Modifier = Modifier) {
     val citas by terapeutaViewModel.citas.collectAsState()
+    val mensajeError by terapeutaViewModel.mensajeError.collectAsState()
     // false = pacientes, true = agenda
     var verAgenda by remember { mutableStateOf(false) }
     var pagina by remember { mutableStateOf(0) }
@@ -46,6 +48,8 @@ fun MisPacientesScreen(terapeutaViewModel: TerapeutaViewModel, usuario: Usuario,
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // Aviso si no hay conexión con ms-agenda o el servidor rechazó el cambio
+        MensajeAnimado(texto = mensajeError, esError = true)
         // Dos botones para cambiar de vista (color animado)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BotonOpcion(
